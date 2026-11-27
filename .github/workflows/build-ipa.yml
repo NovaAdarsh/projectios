@@ -1,0 +1,54 @@
+
+name: Build BackAlign IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+
+jobs:
+  build:
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Locate Xcode project
+        id: find_proj
+        run: |
+          PROJ_PATH=$(find . -name "BackAlign.xcodeproj" -maxdepth 3 | head -n 1)
+          if [ -z "$PROJ_PATH" ]; then
+            echo "Error: BackAlign.xcodeproj not found!"
+            exit 1
+          fi
+          echo "path=$PROJ_PATH" >> $GITHUB_OUTPUT
+          echo "Found project at: $PROJ_PATH"
+
+      - name: Build unsigned iOS app
+        run: |
+          xcodebuild \
+            -project "${{ steps.find_proj.outputs.path }}" \
+            -target BackAlign \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            AD_HOC_CODE_SIGNING_ALLOWED=YES \
+            build
+
+      - name: Package as IPA
+        run: |
+          mkdir -p Payload
+          APP_PATH=$(find build -name "BackAlign.app" | head -n 1)
+          cp -r "$APP_PATH" Payload/
+          zip -r BackAlign.ipa Payload
+
+      - name: Upload BackAlign.ipa
+        uses: actions/upload-artifact@v4
+        with:
+          name: BackAlign-IPA
+          path: BackAlign.ipa
+
